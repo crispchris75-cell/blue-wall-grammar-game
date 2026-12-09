@@ -22,6 +22,26 @@ h1{margin:4px 0;font-size:28px}.small{font-size:12px;color:#bce2ff;letter-spacin
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.box{background:#f1f5f9;border-radius:12px;padding:14px}.note{font-size:14px;color:#64748b;line-height:1.6}
 @media(max-width:600px){body{padding:8px}.arena{padding:18px}.hud{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.prompt{font-size:20px}h1{font-size:22px}}
 </style>
+<script>/* 정답·오답 효과음: FB.ok() = 밝은 차임, FB.no() = 아쉬운 소리 + "Try again!" */
+window.FB=(function(){
+  let ctx;
+  const ac=()=>{try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();}catch(e){ctx=null}return ctx};
+  const tone=(c,f,t,d,type,vol,f2)=>{const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.05)};
+  function ok(){const c=ac();if(!c)return;const t=c.currentTime+0.02;
+    [523.25,659.25,783.99,1046.5].forEach((f,i)=>{tone(c,f,t+i*0.07,0.3,'triangle',0.25);tone(c,f*2,t+i*0.07,0.2,'sine',0.06)});
+    tone(c,1568,t+0.3,0.6,'sine',0.12);tone(c,2093,t+0.38,0.6,'sine',0.08)}
+  function no(){const c=ac();if(c){const t=c.currentTime+0.02;
+      tone(c,311,t,0.28,'triangle',0.28,294);tone(c,155,t,0.28,'sine',0.12,147);
+      tone(c,277,t+0.3,0.6,'triangle',0.28,196);tone(c,139,t+0.3,0.6,'sine',0.12,98)}
+    setTimeout(say,750)}
+  function say(){if(!('speechSynthesis' in window))return;try{
+    const u=new SpeechSynthesisUtterance('Try again!'),vs=speechSynthesis.getVoices(),
+      v=vs.find(v=>/^en-US/i.test(v.lang)&&/Google|Samantha|Aria|Jenny|Zira/i.test(v.name))||vs.find(v=>/^en-US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang));
+    if(v)u.voice=v;u.lang=v?v.lang:'en-US';u.rate=1;u.pitch=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  return {ok,no};
+})();
+</script>
 </head>
 <body>
 <div class="wrap"><div class="arena"><div class="inner">
@@ -81,7 +101,7 @@ let i=0,score=0,streak=0,lives=3,locked=false,hc=0,cc=0;
 const $=s=>document.querySelector(s);
 function hud(){ $('#score').textContent=score;$('#streak').textContent=streak;$('#lives').textContent='❤️'.repeat(lives)+'♡'.repeat(3-lives);$('#qnum').textContent=(i+1)+' / '+qs.length;$('#bar').style.width=((i/qs.length)*100)+'%';$('#mode').textContent=qs[Math.min(i,qs.length-1)].r===1?'ROUND 1 · HAVE':'ROUND 2 · CONTRIBUTE';}
 function render(){locked=false;$('#nextBtn').disabled=true;$('#feedback').textContent='정답을 선택하세요.';const q=qs[i];$('#tag').textContent=q.t;$('#prompt').textContent=q.p;$('#sub').textContent=q.s;const box=$('#answers');box.innerHTML='';q.a.forEach((x,n)=>{const b=document.createElement('button');b.className='answer';b.textContent=x;b.onclick=()=>answer(n,b);box.appendChild(b)});hud();}
-function answer(n,b){if(locked)return;locked=true;const q=qs[i],bs=[...document.querySelectorAll('.answer')];bs.forEach(x=>x.disabled=true);bs[q.c].classList.add('good');if(n===q.c){streak++;const bonus=Math.min(streak-1,5)*20;score+=100+bonus;q.r===1?hc++:cc++;$('#feedback').innerHTML='<b>✅ Correct!</b> +'+(100+bonus)+' points<br>'+q.e;}else{b.classList.add('bad');streak=0;lives=Math.max(0,lives-1);$('#feedback').innerHTML='<b>❌ Not quite.</b><br>'+q.e;}$('#nextBtn').disabled=false;hud();}
+function answer(n,b){if(locked)return;locked=true;const q=qs[i],bs=[...document.querySelectorAll('.answer')];bs.forEach(x=>x.disabled=true);bs[q.c].classList.add('good');if(n===q.c){FB.ok();streak++;const bonus=Math.min(streak-1,5)*20;score+=100+bonus;q.r===1?hc++:cc++;$('#feedback').innerHTML='<b>✅ Correct!</b> +'+(100+bonus)+' points<br>'+q.e;}else{FB.no();b.classList.add('bad');streak=0;lives=Math.max(0,lives-1);$('#feedback').innerHTML='<b>❌ Not quite.</b><br>'+q.e;}$('#nextBtn').disabled=false;hud();}
 function next(){if(!locked)return;i++;if(i>=qs.length||lives<=0){finish();return}render();}
 function finish(){$('#game').classList.add('hidden');$('#end').classList.remove('hidden');$('#bar').style.width='100%';$('#finalScore').textContent='FINAL SCORE · '+score;$('#haveResult').textContent=hc+' / 11';$('#contribResult').textContent=cc+' / 11';const t=hc+cc;$('#finalTitle').textContent=lives<=0?'Blue Wall Challenge Ended':'Blue Wall Cleared!';$('#finalMsg').textContent=t>=20?'두 개념을 거의 완벽하게 구분했습니다!':t>=16?'핵심은 확실히 잡았습니다. 틀린 문장만 다시 보면 좋습니다.':'have + O + p.p.의 수동 관계와 contribute 뒤의 결과를 다시 확인해 보세요.';}
 function reset(){i=0;score=0;streak=0;lives=3;hc=0;cc=0;$('#start').classList.add('hidden');$('#end').classList.add('hidden');$('#game').classList.remove('hidden');render();}
